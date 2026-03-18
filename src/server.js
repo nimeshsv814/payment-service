@@ -66,41 +66,93 @@ const startServer = async () => {
 };
 
 // Database table creation
-async function createTables() {
-  const { query } = await import('./config/database.js');
+// async function createTables() {
+//   const { query } = await import('./config/database.js');
   
-  await query(`
-    CREATE TABLE IF NOT EXISTS payments (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      idempotency_key VARCHAR(255) UNIQUE,
-      user_id VARCHAR(255) NOT NULL,
-      from_account_id VARCHAR(255) NOT NULL,
-      to_account_no VARCHAR(50),
-      ifsc VARCHAR(20),
-      amount DECIMAL(10,2) NOT NULL,
-      remarks TEXT,
-      biller VARCHAR(100),
-      biller_id VARCHAR(50),
-      type VARCHAR(20) NOT NULL,
-      status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-      error_message TEXT,
-      metadata JSONB DEFAULT '{}',
-      created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+//   await query(`
+//     CREATE TABLE IF NOT EXISTS payments (
+//       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+//       idempotency_key VARCHAR(255) UNIQUE,
+//       user_id VARCHAR(255) NOT NULL,
+//       from_account_id VARCHAR(255) NOT NULL,
+//       to_account_no VARCHAR(50),
+//       ifsc VARCHAR(20),
+//       amount DECIMAL(10,2) NOT NULL,
+//       remarks TEXT,
+//       biller VARCHAR(100),
+//       biller_id VARCHAR(50),
+//       type VARCHAR(20) NOT NULL,
+//       status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+//       error_message TEXT,
+//       metadata JSONB DEFAULT '{}',
+//       created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+//       updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
       
-      CONSTRAINT valid_transfer CHECK (
-        (type = 'TRANSFER' AND to_account_no IS NOT NULL AND ifsc IS NOT NULL) OR
-        (type = 'BILL_PAY' AND biller IS NOT NULL AND biller_id IS NOT NULL)
-      )
-    );
+//       CONSTRAINT valid_transfer CHECK (
+//         (type = 'TRANSFER' AND to_account_no IS NOT NULL AND ifsc IS NOT NULL) OR
+//         (type = 'BILL_PAY' AND biller IS NOT NULL AND biller_id IS NOT NULL)
+//       )
+//     );
     
-    CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
-    CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
-    CREATE INDEX IF NOT EXISTS idx_payments_created_at ON payments(created_at);
-    CREATE INDEX IF NOT EXISTS idx_payments_idempotency_key ON payments(idempotency_key);
-  `);
+//     CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
+//     CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+//     CREATE INDEX IF NOT EXISTS idx_payments_created_at ON payments(created_at);
+//     CREATE INDEX IF NOT EXISTS idx_payments_idempotency_key ON payments(idempotency_key);
+//   `);
   
-  logger.info('Database tables initialized');
+//   logger.info('Database tables initialized');
+// }
+
+// Database table creation
+async function createTables() {
+  try {
+    const { query, testConnection } = await import('./config/database.js');
+    
+    // Test connection first
+    const isConnected = await testConnection();
+    if (!isConnected) {
+      throw new Error('Could not connect to database');
+    }
+    
+    await query(`
+      CREATE TABLE IF NOT EXISTS payments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        idempotency_key VARCHAR(255) UNIQUE,
+        user_id VARCHAR(255) NOT NULL,
+        from_account_id VARCHAR(255) NOT NULL,
+        to_account_no VARCHAR(50),
+        ifsc VARCHAR(20),
+        amount DECIMAL(10,2) NOT NULL,
+        remarks TEXT,
+        biller VARCHAR(100),
+        biller_id VARCHAR(50),
+        type VARCHAR(20) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+        error_message TEXT,
+        metadata JSONB DEFAULT '{}',
+        created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+        
+        CONSTRAINT valid_transfer CHECK (
+          (type = 'TRANSFER' AND to_account_no IS NOT NULL AND ifsc IS NOT NULL) OR
+          (type = 'BILL_PAY' AND biller IS NOT NULL AND biller_id IS NOT NULL)
+        )
+      );
+      
+      CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
+      CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
+      CREATE INDEX IF NOT EXISTS idx_payments_created_at ON payments(created_at);
+      CREATE INDEX IF NOT EXISTS idx_payments_idempotency_key ON payments(idempotency_key);
+    `);
+    
+    logger.info('Database tables initialized');
+  } catch (error) {
+    logger.error('Failed to create database tables', { 
+      error: error.message,
+      code: error.code 
+    });
+    throw error;
+  }
 }
 
 // Graceful shutdown
